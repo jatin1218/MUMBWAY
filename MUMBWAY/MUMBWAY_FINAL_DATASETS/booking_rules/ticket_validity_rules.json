@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "source": "synthetic_demo",
+  "timezone": "Asia/Kolkata",
+  "official_travel_ticket": false,
+  "single_journey": {
+    "validity_minutes": 180,
+    "allowed_journeys": 1
+  },
+  "return_journey": {
+    "validity_minutes": 1440,
+    "allowed_journeys": 2
+  },
+  "supported_classes": [
+    "SECOND_CLASS",
+    "FIRST_CLASS"
+  ],
+  "offline_verification": true,
+  "qr_signature_required": true,
+  "payment_required_before_issuance": true,
+  "expired_ticket_rejected": true,
+  "demo_only": true
+}

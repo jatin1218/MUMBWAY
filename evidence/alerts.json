@@ -1,0 +1,45 @@
+{
+  "rules": [
+    {
+      "name": "Paid without ticket · INR",
+      "state": "firing",
+      "health": "ok"
+    },
+    {
+      "name": "Gateway fast burn · 99% SLO",
+      "state": "firing",
+      "health": "ok"
+    },
+    {
+      "name": "Hold expiry spike",
+      "state": "firing",
+      "health": "ok"
+    }
+  ],
+  "notifications": [
+    {
+      "at": 1797665543,
+      "state": "firing",
+      "name": "Hold expiry spike",
+      "summary": "Hold expiry spike · 10.303666666666667"
+    },
+    {
+      "at": 1797665531,
+      "state": "firing",
+      "name": "Gateway fast burn · 99% SLO",
+      "summary": "Gateway fast burn · 99% SLO · 92.85714285714286"
+    },
+    {
+      "at": 1797665526,
+      "state": "firing",
+      "name": "Paid without ticket · INR",
+      "summary": "Paid without ticket · INR · 70"
+    },
+    {
+      "at": 1797665513,
+      "state": "firing",
+      "name": "DatasourceNoData",
+      "summary": "Hold expiry spike · [no value]"
+    }
+  ]
+}

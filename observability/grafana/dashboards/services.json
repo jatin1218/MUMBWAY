@@ -1,0 +1,551 @@
+{
+  "uid": "rail-red",
+  "title": "Mumbai Local · Service latency and reliability",
+  "tags": [
+    "Mumbway",
+    "Track 3"
+  ],
+  "schemaVersion": 40,
+  "version": 2,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Request rate",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service)(rate(rail_requests_total[1m]))",
+          "legendFormat": "{{service}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Server errors",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service)(rate(rail_requests_total{status=~\"5..\"}[1m]))",
+          "legendFormat": "{{service}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "p95 · click an exemplar for Tempo",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,service)(rate(rail_latency_seconds_bucket[1m])))",
+          "legendFormat": "{{service}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "p99 · click an exemplar for Tempo",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99,sum by(le,service)(rate(rail_latency_seconds_bucket[1m])))",
+          "legendFormat": "{{service}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Conflicts and key reuse",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service,status)(rate(rail_requests_total{status=~\"409|422\"}[1m]))",
+          "legendFormat": "{{service}} · {{status}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Idempotent responses",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service)(rate(rail_events_total{event=\"REPLAY\"}[1m]))",
+          "legendFormat": "{{service}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Gateway · p95 charge time",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,service)(rate(rail_latency_seconds_bucket{route=\"/charge\"}[1m])))",
+          "legendFormat": "Charge",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Gateway · burn against 99% under 2s without 5xx",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rail_gateway_total{result=\"bad\"}[1m])) / clamp_min(sum(rate(rail_gateway_total[1m])),0.000001) / 0.01",
+          "legendFormat": "Burn ×",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Collector · probes removed since restart",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(__name__)({__name__=~\"otelcol_processor_filter_(spans|logs)_filtered\"})",
+          "legendFormat": "{{__name__}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Scrape health · 1 means available",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"risk|ticketing\"}",
+          "legendFormat": "{{instance}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Gateway outcomes · 5xx or over 2s is bad",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(result)(rate(rail_gateway_total[1m]))",
+          "legendFormat": "{{result}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Refund and pending events · trailing minute",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(event)(increase(rail_events_total{event=~\"REFUND_REQUIRED|PENDING_CONFIRMATION\"}[1m]))",
+          "legendFormat": "{{event}}",
+          "exemplar": true,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Collector · spans per minute",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(otelcol_receiver_accepted_spans[1m]))",
+          "legendFormat": "Received",
+          "exemplar": false,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(otelcol_receiver_accepted_spans[1m])) - (sum(increase(otelcol_processor_filter_spans_filtered[1m])) or vector(0))",
+          "legendFormat": "After filter",
+          "exemplar": false,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "(sum(increase(otelcol_processor_filter_spans_filtered[1m])) or vector(0))",
+          "legendFormat": "Dropped",
+          "exemplar": false,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "title": "Collector · logs per minute",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "prometheus",
+        "type": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(otelcol_receiver_accepted_log_records[1m]))",
+          "legendFormat": "Received",
+          "exemplar": false,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(otelcol_receiver_accepted_log_records[1m])) - (sum(increase(otelcol_processor_filter_logs_filtered[1m])) or vector(0))",
+          "legendFormat": "After filter",
+          "exemplar": false,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "(sum(increase(otelcol_processor_filter_logs_filtered[1m])) or vector(0))",
+          "legendFormat": "Dropped",
+          "exemplar": false,
+          "datasource": {
+            "uid": "prometheus",
+            "type": "prometheus"
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Ticket sales",
+      "url": "/d/mumbway-sales"
+    },
+    {
+      "type": "link",
+      "title": "Smart Routes",
+      "url": "/d/mw-routes"
+    },
+    {
+      "type": "link",
+      "title": "Passenger impact",
+      "url": "/d/mumbai-sre"
+    },
+    {
+      "type": "link",
+      "title": "Service latency",
+      "url": "/d/rail-red"
+    },
+    {
+      "type": "link",
+      "title": "Incident logs",
+      "url": "http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22loki%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22expr%22%3A%20%22%7Bservice_name%3D~%5C%22.%2B-service%7Cmock-gateway%5C%22%7D%20%7C~%20%5C%22REFUND_REQUIRED%7CPENDING_CONFIRMATION%7CGATEWAY_FAILURE%7CHOLD_EXPIRED%7CREJECTED%5C%22%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D"
+    },
+    {
+      "type": "link",
+      "title": "Error traces",
+      "url": "http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22tempo%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22query%22%3A%20%22%7B%20status%20%3D%20error%20%7D%22%2C%20%22queryType%22%3A%20%22traceql%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D"
+    }
+  ]
+}

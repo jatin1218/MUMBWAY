@@ -1,0 +1,2 @@
+from_station,to_station,name,transfer_type,estimated_minutes,bidirectional,validation_status
+DDR,DR,Dadar Interchange,walking,8,True,provisional

@@ -1,0 +1,70 @@
+station_code,name,routes
+CSMT,Mumbai CSMT,Central_Kasara|Central_Khopoli|Harbour_Goregaon|Harbour_Panvel
+MSD,Masjid,Central_Kasara|Central_Khopoli|Harbour_Goregaon|Harbour_Panvel
+SNRD,Sandhurst Road,Central_Kasara|Central_Khopoli|Harbour_Goregaon|Harbour_Panvel
+BY,Byculla,Central_Kasara|Central_Khopoli
+CHG,Chinchpokli,Central_Kasara|Central_Khopoli
+CRD,Currey Road,Central_Kasara|Central_Khopoli
+PR,Parel,Central_Kasara|Central_Khopoli
+DR,Dadar,Central_Kasara|Central_Khopoli
+MTN,Matunga,Central_Kasara|Central_Khopoli
+SIN,Sion,Central_Kasara|Central_Khopoli
+CLA,Kurla,Central_Kasara|Central_Khopoli|Harbour_Panvel
+VVH,Vidyavihar,Central_Kasara|Central_Khopoli
+GC,Ghatkopar,Central_Kasara|Central_Khopoli
+VK,Vikhroli,Central_Kasara|Central_Khopoli
+KJRD,Kanjur Marg,Central_Kasara|Central_Khopoli
+BND,Bhandup,Central_Kasara|Central_Khopoli
+NHU,Nahur,Central_Kasara|Central_Khopoli
+MLND,Mulund,Central_Kasara|Central_Khopoli
+TNA,Thane,Central_Kasara|Central_Khopoli|TransHarbour|TransHarbour_Panvel
+KLVA,Kalva,Central_Kasara|Central_Khopoli
+MBQ,Mumbra,Central_Kasara|Central_Khopoli
+DIVA,Diva Junction,Central_Kasara|Central_Khopoli|Connecting_Corridor
+DI,Dombivli,Central_Kasara|Central_Khopoli
+THK,Thakurli,Central_Kasara|Central_Khopoli
+KYN,Kalyan Junction,Central_Kasara|Central_Khopoli
+BSR,Vasai Road,Connecting_Corridor|Connecting_Corridor_Panvel|Western
+JCNR,Juichandra,Connecting_Corridor|Connecting_Corridor_Panvel
+KARD,Kaman Road,Connecting_Corridor|Connecting_Corridor_Panvel
+KHBV,Kharbhav,Connecting_Corridor|Connecting_Corridor_Panvel
+BIRD,Bhivandi Road,Connecting_Corridor|Connecting_Corridor_Panvel
+KOPR,Kopar,Connecting_Corridor|Connecting_Corridor_Panvel
+PNVL,Panvel,Connecting_Corridor_Panvel|Harbour_Panvel|TransHarbour_Panvel
+DKRD,Dockyard Road,Harbour_Goregaon|Harbour_Panvel
+RRD,Reay Road,Harbour_Goregaon|Harbour_Panvel
+CTGN,Cotton Green,Harbour_Goregaon|Harbour_Panvel
+SVE,Sewri,Harbour_Goregaon|Harbour_Panvel
+VDLR,Vadala Road,Harbour_Goregaon|Harbour_Panvel
+MM,Mahim Junction,Harbour_Goregaon|Western
+BA,Bandra,Harbour_Goregaon|Western
+KHAR,Khar Road,Harbour_Goregaon|Western
+STC,Santa Cruz,Harbour_Goregaon|Western
+VLP,Vile Parle,Harbour_Goregaon|Western
+ADH,Andheri,Harbour_Goregaon|Western
+JOS,Jogeshwari (Western Line),Harbour_Goregaon|Western
+RMAR,Ram Mandir,Harbour_Goregaon|Western
+GMN,Goregaon,Harbour_Goregaon|Western
+VSH,Vashi,Harbour_Panvel|TransHarbour
+SNCR,Sanpada,Harbour_Panvel|TransHarbour
+JNJ,Juinagar,Harbour_Panvel|TransHarbour_Panvel
+NEU,Nerul,Harbour_Panvel|TransHarbour_Panvel|Uran
+SWDV,Seawoods,Harbour_Panvel|TransHarbour_Panvel|Uran
+BEPR,CBD Belapur,Harbour_Panvel|TransHarbour_Panvel|Uran_Belapur
+KHAG,Kharghar,Harbour_Panvel|TransHarbour_Panvel
+MANR,Mansarovar,Harbour_Panvel|TransHarbour_Panvel
+KNDS,Khandeshwar,Harbour_Panvel|TransHarbour_Panvel
+DIGH,Digha Gaon,TransHarbour|TransHarbour_Panvel
+AIRL,Airoli,TransHarbour|TransHarbour_Panvel
+RABE,Rabale,TransHarbour|TransHarbour_Panvel
+GNSL,Ghansoli,TransHarbour|TransHarbour_Panvel
+KPHN,Koparkhairne,TransHarbour|TransHarbour_Panvel
+TUH,Turbhe,TransHarbour|TransHarbour_Panvel
+TRGR,Targhar,Uran|Uran_Belapur
+BMDR,Baman-Dongri,Uran|Uran_Belapur
+KARP,Kharkopar,Uran|Uran_Belapur
+GAVN,Gavhan,Uran|Uran_Belapur
+SEMK,Shemtikhar,Uran|Uran_Belapur
+NESA,Nhava Sheva,Uran|Uran_Belapur
+DRGI,Dronagiri,Uran|Uran_Belapur
+URAN,Uran City,Uran|Uran_Belapur

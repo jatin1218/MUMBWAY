@@ -1,0 +1,28 @@
+groups:
+  - name: mumbway-operations
+    interval: 30s
+    rules:
+      - alert: MumbwayTelemetryMissing
+        expr: absent_over_time(mumbway_heartbeat_seconds[3m])
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "No Mumbway heartbeat. Check backend and telemetry delivery."}
+      - alert: MumbwaySnapshotFailed
+        expr: max(mumbway_snapshot_ok) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Database snapshot unavailable"}
+      - alert: MumbwayReviewNeeded
+        expr: max(mumbway_records{kind="review"}) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Review unresolved demo payments"}
+      - alert: MumbwayTicketQueue
+        expr: max(mumbway_records{kind="awaiting_ticket"}) > 0
+        for: 3m
+        labels: {severity: warning}
+        annotations: {summary: "Ticket queue has stayed nonempty for three minutes"}
+      - alert: MumbwayProviderErrors
+        expr: sum by(provider) (increase(mumbway_provider_results_total{outcome="error"}[5m])) >= 3
+        labels: {severity: warning}
+        annotations: {summary: "Repeated provider errors. Check provider_error events in Loki."}

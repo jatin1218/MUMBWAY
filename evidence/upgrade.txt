@@ -1,0 +1,32 @@
+Wallet and Smart Routes upgrade · local test record
+Python 3.12. Service suites ran separately with the corridor dependency versions. SQLite replaced MySQL for local tests. Payment tests used SQLite DDL and Decimal adapters and a local HTTP mock gateway.
+booking-service.results 61 passed, 1 warning in 6.77s
+notification-service.results 11 passed, 1 warning in 1.59s
+payment-service.results 8 passed, 1 warning in 1.22s
+seat-service.results 80 passed, 1 warning in 6.99s
+mock-gateway.results 5 passed, 1 warning in 1.67s
+testnow 27 passed, 3 warnings in 4.89s
+PASS two INR 10 tickets, INR 20 net, zero risk, one declined UPI, repeated confirmations
+PASS OTLP transaction log matches trace, worker link present, bearer token excluded
+PASS persisted totals after app reopen, refund deducted once
+PASS wallet isolation, invalid amounts, retries, insufficient funds, ₹100 → ₹90 → ₹100 and ₹0 → ₹10 → ₹0 revenue
+PASS rail and Metro, reverse, direct, rail-only, invalid trips, provider disabled, simulated timeout and 429
+20 warm local Virar-Thane API searches p95 33.7 ms
+PASS simulated delay, stale rejection, midnight rollover and actual halt selection
+React build passed. Happy DOM component checks with mocked fetch covered wallet top-up, disabled payment, payment method selection, route search and schematic.
+PASS corridor user 35 + simulator 105 = 140, legacy, duplicate, failed and unresolved cases
+Dashboard layout and PromQL parser checks
+PASS sales.json
+PASS routes.json
+PASS services.json
+PASS overview.json
+PASS rail-paid
+PASS rail-burn
+PASS rail-expiry
+PASS mw-scrape
+PASS mw-empty
+PASS mw-provider
+PASS mw-budget
+PASS mw-slow
+PASS mw-stale
+No Docker, live MySQL, Grafana UI, MCP session, real provider calls or physical phone layout verification in this upgrade run. The other evidence files refer to earlier builds.

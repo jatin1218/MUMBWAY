@@ -1,0 +1,11 @@
+PASS two INR 10 tickets, INR 20 net, zero risk, one declined UPI, repeated confirmations
+PASS OTLP transaction log matches trace, worker link present, bearer token excluded
+PASS persisted totals after app reopen, refund deducted once
+27 passed, 3 warnings in 4.17s
+PASS sales.json
+PASS services.json
+PASS overview.json
+PASS rail-paid
+PASS rail-burn
+PASS rail-expiry
+PASS mw-scrape

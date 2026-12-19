@@ -1,0 +1,15 @@
+[07:23:41] Starting RUSH simulation
+[07:23:41] Target: 3.0 booking attempts/sec for 20s (hold=30s)
+[07:23:42] Booking health: HTTP 200 {"status":"UP","service":"booking-service"}
+[07:24:02] Traffic generation finished. Waiting for active requests...
+[07:24:27] ========== SIMULATION SUMMARY ==========
+[07:24:27] completed_flow: 38
+[07:24:27] create_201: 58
+[07:24:27] create_409: 4
+[07:24:27] duplicate_retry_burst: 4
+[07:24:27] expired_hold_attempt: 2
+[07:24:27] limbo_boundary_attempt: 2
+[07:24:27] pay_200: 47
+[07:24:27] pay_409: 7
+[07:24:27] pay_422: 2
+[07:24:27] ========================================

@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.0",
+    "esbuild": "^0.25.0",
+    "idb-keyval": "^6.2.2",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.552.0",
+    "prettier": "^3.10.3",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}

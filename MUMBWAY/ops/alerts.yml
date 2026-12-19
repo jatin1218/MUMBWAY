@@ -1,0 +1,11 @@
+groups:
+  - name: mumbway
+    rules:
+      - alert: MumbwayIssuanceRetry
+        expr: increase(mumbway_recovery_retry_total[5m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Check pending demo orders and worker logs"}
+      - alert: MumbwayDatabaseErrors
+        expr: increase(mumbway_database_errors_total[5m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Check database connectivity"}

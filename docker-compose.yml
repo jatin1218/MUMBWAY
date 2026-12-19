@@ -1,0 +1,369 @@
+services:
+  mysql:
+    container_name: ticket-mysql
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+    volumes:
+    - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    build:
+      context: ./scripts/db
+      dockerfile_inline: |
+        FROM mysql:8
+        COPY init.sql /docker-entrypoint-initdb.d/init.sql
+  mock-gateway:
+    build:
+      context: ./services/mock-gateway
+      additional_contexts:
+        telemetry: ./telemetry
+    image: ticket-booking/mock-gateway:1.0
+    container_name: mock-gateway
+    restart: unless-stopped
+    mem_limit: 320m
+    environment:
+      PORT: 8005
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+    - 127.0.0.1:8005:8005
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+  seat-service:
+    build:
+      context: ./services/seat-service
+      additional_contexts:
+        telemetry: ./telemetry
+    image: ticket-booking/seat-service:1.0
+    container_name: seat-service
+    restart: unless-stopped
+    mem_limit: 320m
+    environment:
+      PORT: 8002
+      DB_URL: mysql+pymysql://seat_user:seat_pass@mysql:3306/seat_db
+      HOLD_SECONDS: ${HOLD_SECONDS:-30}
+      EXPIRY_INTERVAL_SECONDS: ${EXPIRY_INTERVAL_SECONDS:-5}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+    - 127.0.0.1:8002:8002
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+  payment-service:
+    build:
+      context: ./services/payment-service
+      additional_contexts:
+        telemetry: ./telemetry
+    image: ticket-booking/payment-service:1.0
+    container_name: payment-service
+    restart: unless-stopped
+    mem_limit: 320m
+    environment:
+      PORT: 8003
+      DB_URL: mysql+pymysql://payment_user:payment_pass@mysql:3306/payment_db
+      GATEWAY_URL: http://mock-gateway:8005
+      GATEWAY_TIMEOUT_SECONDS: ${GATEWAY_TIMEOUT_SECONDS:-5}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+    - 127.0.0.1:8003:8003
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mock-gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+  notification-service:
+    build:
+      context: ./services/notification-service
+      additional_contexts:
+        telemetry: ./telemetry
+    image: ticket-booking/notification-service:1.0
+    container_name: notification-service
+    restart: unless-stopped
+    mem_limit: 320m
+    environment:
+      PORT: 8004
+      DB_URL: mysql+pymysql://notification_user:notification_pass@mysql:3306/notification_db
+      NOTIFICATION_DELAY_SECONDS: ${NOTIFICATION_DELAY_SECONDS:-0.5}
+      NOTIFICATION_FAILURE_RATE: ${NOTIFICATION_FAILURE_RATE:-0.10}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+    - 127.0.0.1:8004:8004
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+  booking-service:
+    build:
+      context: ./services/booking-service
+      additional_contexts:
+        telemetry: ./telemetry
+    image: ticket-booking/booking-service:1.0
+    container_name: booking-service
+    restart: unless-stopped
+    mem_limit: 320m
+    environment:
+      PORT: 8001
+      DB_URL: mysql+pymysql://booking_user:booking_pass@mysql:3306/booking_db
+      SEAT_SERVICE_URL: http://seat-service:8002
+      PAYMENT_SERVICE_URL: http://payment-service:8003
+      NOTIFICATION_SERVICE_URL: http://notification-service:8004
+      HOLD_SECONDS: ${HOLD_SECONDS:-30}
+      SEAT_PRICE: ${SEAT_PRICE:-35.00}
+      MAX_SEATS_PER_BOOKING: ${MAX_SEATS_PER_BOOKING:-6}
+      SERVICE_TIMEOUT_SECONDS: ${SERVICE_TIMEOUT_SECONDS:-3}
+      PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-8}
+      PAY_LOCK_TTL_SECONDS: ${PAY_LOCK_TTL_SECONDS:-60}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+    - 127.0.0.1:8001:8001
+    depends_on:
+      mysql:
+        condition: service_healthy
+      seat-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+  frontend:
+    build:
+      context: ./services/frontend
+    image: ticket-booking/frontend:1.0
+    container_name: frontend
+    restart: unless-stopped
+    mem_limit: 48m
+    ports:
+    - 127.0.0.1:8080:8080
+    depends_on:
+      planner:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      seat-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      mock-gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -qO-
+      - http://127.0.0.1:8080/health
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+  otel-collector:
+    container_name: otel-collector
+    command:
+    - --config=/etc/otelcol-contrib/config.yaml
+    ports:
+    - 127.0.0.1:4317:4317
+    - 127.0.0.1:4318:4318
+    depends_on:
+    - tempo
+    - loki
+    mem_limit: 192m
+    restart: unless-stopped
+    build:
+      context: ./observability
+      dockerfile_inline: |
+        FROM otel/opentelemetry-collector-contrib:0.114.0
+        COPY otel-collector-config.yml /etc/otelcol-contrib/config.yaml
+  prometheus:
+    container_name: prometheus
+    command:
+    - --config.file=/etc/prometheus/prometheus.yml
+    - --web.enable-remote-write-receiver
+    - --enable-feature=exemplar-storage
+    ports:
+    - 127.0.0.1:9090:9090
+    mem_limit: 384m
+    restart: unless-stopped
+    build:
+      context: ./observability
+      dockerfile_inline: |
+        FROM prom/prometheus:v2.55.1
+        COPY prometheus.yml /etc/prometheus/prometheus.yml
+  tempo:
+    container_name: tempo
+    user: 0:0
+    command:
+    - -config.file=/etc/tempo.yaml
+    volumes:
+    - tempo_data:/tmp/tempo
+    ports:
+    - 127.0.0.1:3200:3200
+    mem_limit: 256m
+    restart: unless-stopped
+    build:
+      context: ./observability
+      dockerfile_inline: |
+        FROM grafana/tempo:2.6.1
+        COPY tempo.yml /etc/tempo.yaml
+  loki:
+    container_name: loki
+    user: 0:0
+    command:
+    - -config.file=/etc/loki/loki.yml
+    volumes:
+    - loki_data:/loki
+    ports:
+    - 127.0.0.1:3100:3100
+    mem_limit: 384m
+    restart: unless-stopped
+    build:
+      context: ./observability
+      dockerfile_inline: |
+        FROM grafana/loki:3.3.2
+        COPY loki.yml /etc/loki/loki.yml
+  grafana:
+    container_name: grafana
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_UNIFIED_ALERTING_ALERTMANAGER_CONFIG_POLL_INTERVAL: 5s
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: 'true'
+      GF_SECURITY_ANGULAR_SUPPORT_ENABLED: 'false'
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/rail/overview.json
+    ports:
+    - 127.0.0.1:3000:3000
+    depends_on:
+    - prometheus
+    - tempo
+    - loki
+    mem_limit: 512m
+    restart: unless-stopped
+    build:
+      context: ./observability
+      dockerfile_inline: |
+        FROM grafana/grafana:11.4.0
+        COPY grafana/provisioning /etc/grafana/provisioning
+        COPY grafana/dashboards /var/lib/rail
+  risk:
+    ports:
+    - 127.0.0.1:8010:8010
+    depends_on:
+      booking-service:
+        condition: service_healthy
+    environment:
+      OBSERVER_URL: mysql+pymysql://observer:observer_local@mysql:3306/booking_db
+    restart: unless-stopped
+    build: ./telemetry
+  onboard-cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+  planner:
+    build: ./MUMBWAY
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health/live',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 20s
+    restart: unless-stopped
+    volumes:
+    - planner_data:/planner/.state
+    environment:
+      SMART_ROUTES_ENABLED: "${SMART_ROUTES_ENABLED:-true}"
+      SMART_ROUTES_GOOGLE_ENABLED: "${SMART_ROUTES_GOOGLE_ENABLED:-false}"
+      GOOGLE_ROUTES_DAILY_LIMIT: "${GOOGLE_ROUTES_DAILY_LIMIT:-80}"
+      GOOGLE_MAPS_API_KEY: "${GOOGLE_MAPS_API_KEY:-}"
+      ONBOARD_REDIS_URL: redis://onboard-cache:6379/0
+      RAILRADAR_API_KEY: "${RAILRADAR_API_KEY:-}"
+      RAILRADAR_MONTHLY_LIMIT: "${RAILRADAR_MONTHLY_LIMIT:-400}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-}"
+      CARTO_API_KEY: "${CARTO_API_KEY:-}"
+      REQUIRE_DATASETS: 'true'
+      OTEL_SERVICE_NAME: mumbway-backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_TRACES_SAMPLER: always_on
+  mcp-grafana:
+    image: grafana/mcp-grafana:2.10.0
+    environment:
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_USAGE_STATS: disabled
+    command:
+    - -t
+    - streamable-http
+    - --address
+    - 0.0.0.0:8000
+    - --disable-write
+    - --enabled-tools
+    - prometheus,loki,tempo,dashboard,datasources,alerting
+    ports:
+    - 127.0.0.1:8000:8000
+    depends_on:
+    - grafana
+    restart: unless-stopped
+volumes:
+  mysql_data: null
+  tempo_data: null
+  loki_data: null
+  planner_data: null

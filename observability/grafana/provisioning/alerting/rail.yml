@@ -1,0 +1,525 @@
+apiVersion: 1
+groups:
+- orgId: 1
+  name: Ticketing
+  folder: Mumbai Local
+  interval: 10s
+  rules:
+  - uid: rail-paid
+    title: Paid without ticket · INR
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(rail_risk_inr)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Paid without ticket · INR · {{ $values.A.Value }}
+      description: Check the affected product or corridor. Match bookingId to captured
+        payment and issuance or seat spans. Confirm current status before reconciliation.
+        Never re-charge.
+      __dashboardUid__: mumbai-sre
+      __panelId__: '1'
+      logs: http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22loki%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22expr%22%3A%20%22%7Bservice_name%3D~%5C%22.%2B-service%7Cmock-gateway%7Cmumbway-backend%5C%22%7D%20%7C~%20%5C%22REFUND_REQUIRED%7CPENDING_CONFIRMATION%7CGATEWAY_FAILURE%7CHOLD_EXPIRED%7CREJECTED%7CPAYMENT_FAILED%7CISSUANCE_PENDING%5C%22%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D
+      traces: http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22tempo%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22query%22%3A%20%22%7B%20span.rail.event%20%3D%20%5C%22REFUND_REQUIRED%5C%22%20%7C%7C%20span.rail.event%20%3D%20%5C%22PENDING_CONFIRMATION%5C%22%20%7C%7C%20span.state%20%3D%20%5C%22ISSUANCE_PENDING%5C%22%20%7D%22%2C%20%22queryType%22%3A%20%22traceql%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D
+    labels:
+      severity: critical
+    for: 10s
+  - uid: rail-burn
+    title: Gateway fast burn · 99% SLO
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(rate(rail_gateway_total{result="bad"}[1m])) / clamp_min(sum(rate(rail_gateway_total[1m])),0.000001)
+          / 0.01) and (sum(rate(rail_gateway_total{result="bad"}[5m])) / clamp_min(sum(rate(rail_gateway_total[5m])),0.000001)
+          / 0.01 > 6) and (sum(increase(rail_gateway_total[1m])) >= 10) or vector(0)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 14.4
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Gateway fast burn · 99% SLO · {{ $values.A.Value }}
+      description: At least 10 charges/min, burn above 14.4× for 1m and 6× for 5m.
+        Compare gateway latency and 503s with payment timeout spans.
+      __dashboardUid__: rail-red
+      __panelId__: '8'
+      logs: http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22loki%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22expr%22%3A%20%22%7Bservice_name%3D~%5C%22mock-gateway%7Cpayment-service%5C%22%7D%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D
+      traces: http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22tempo%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22query%22%3A%20%22%7B%20resource.service.name%20%3D%20%5C%22mock-gateway%5C%22%20%26%26%20%28status%20%3D%20error%20%7C%7C%20duration%20%3E%202s%29%20%7D%22%2C%20%22queryType%22%3A%20%22traceql%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D
+    labels:
+      severity: warning
+    for: 10s
+  - uid: rail-expiry
+    title: Hold expiry spike
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: sum(increase(rail_events_total{event="EXPIRED_SEATS"}[1m]))
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 7
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Hold expiry spike · {{ $values.A.Value }}
+      description: Eight or more seats released within one minute. Follow expiry_job
+        links and compare charge duration with hold TTL.
+      __dashboardUid__: mumbai-sre
+      __panelId__: '6'
+      logs: http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22loki%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22expr%22%3A%20%22%7Bservice_name%3D%5C%22seat-service%5C%22%7D%20%7C%3D%20%5C%22HOLD_EXPIRED%5C%22%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D
+      traces: http://localhost:3000/explore?left=%7B%22datasource%22%3A%20%22tempo%22%2C%20%22queries%22%3A%20%5B%7B%22refId%22%3A%20%22A%22%2C%20%22query%22%3A%20%22%7B%20name%20%3D%20%5C%22expiry_job%5C%22%20%26%26%20span.released%20%3E%200%20%7D%22%2C%20%22queryType%22%3A%20%22traceql%22%7D%5D%2C%20%22range%22%3A%20%7B%22from%22%3A%20%22now-15m%22%2C%20%22to%22%3A%20%22now%22%7D%7D
+    labels:
+      severity: warning
+    for: 10s
+  - uid: mw-scrape
+    title: Ticket data feed unavailable
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: 2 - (sum(up{job=~"planner|risk"}) or vector(0))
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Ticket metrics unavailable
+      description: Inspect planner and risk targets before relying on revenue or exposure
+        totals.
+      __dashboardUid__: mumbai-sre
+      __panelId__: '20'
+    labels:
+      severity: critical
+    for: 30s
+  - uid: mw-empty
+    title: Repeated searches with no route
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(increase(mw_routes_total{outcome="empty"}[5m])) or vector(0)) -
+          4
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Repeated searches with no route
+      description: Check station coverage, mode filters and graph changes. Reproduce
+        with Virar to Thane.
+      __dashboardUid__: mw-routes
+      __panelId__: '1'
+    labels:
+      severity: warning
+    for: 30s
+  - uid: mw-provider
+    title: Repeated routing provider errors
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(increase(mumbway_provider_results_total{provider=~"GoogleRoutes|RailRadar",outcome="error"}[5m]))
+          or vector(0)) - 2
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Repeated routing provider errors
+      description: Inspect provider_error logs, keys, quota and retry delays. Keep
+        independent planning enabled.
+      __dashboardUid__: mw-routes
+      __panelId__: '5'
+    labels:
+      severity: warning
+    for: 30s
+  - uid: mw-budget
+    title: Google route request budget above 80%
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(mw_google_daily_requests{type="used"}) - 0.8 * sum(mw_google_daily_requests{type="limit"}))
+          or vector(0)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Google route request budget above 80%
+      description: Review request volume and cloud usage. Disable optional suggestions
+        until quota resets.
+      __dashboardUid__: mw-routes
+      __panelId__: '7'
+    labels:
+      severity: warning
+    for: 30s
+  - uid: mw-slow
+    title: Route search p95 above one second
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (histogram_quantile(0.95, sum by(le)(rate(mw_routes_seconds_bucket[5m])))
+          - 1) or vector(0)
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: Route search p95 above one second
+      description: Check planner saturation and search traces. Compare repeated searches
+        with a cold start.
+      __dashboardUid__: mw-routes
+      __panelId__: '2'
+    labels:
+      severity: warning
+    for: 30s
+  - uid: mw-stale
+    title: RailRadar returned stale data repeatedly
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(increase(mumbway_provider_results_total{provider="RailRadar",outcome="stale"}[5m]))
+          or vector(0)) - 2
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        datasource:
+          type: prometheus
+          uid: prometheus
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          reducer:
+            type: last
+            params: []
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: RailRadar returned stale data repeatedly
+      description: Check RailRadar quota and provider responses. Retain the scheduled
+        fallback.
+      __dashboardUid__: mw-routes
+      __panelId__: '5'
+    labels:
+      severity: warning
+    for: 30s

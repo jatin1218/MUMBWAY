@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+- name: Mumbai Local
+  folder: Mumbai Local
+  type: file
+  options:
+    path: /var/lib/rail

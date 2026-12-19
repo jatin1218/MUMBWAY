@@ -1,0 +1,12 @@
+query_prometheus ['expr']
+query_loki_logs ['logql']
+search_tempo_traces ['query']
+get_tempo_trace ['trace_id']
+Live INR {'data': [{'metric': {}, 'value': [1797665527.666, '105']}]}
+Gateway 5xx {'data': [{'metric': {}, 'value': [1797665527.798, '12.308395604395606']}]}
+{"event":"REFUND_REQUIRED","correlationId":"1094f47b-0cea-4f65-905d-e2a4c3fff6e4","bookingId":"43eff3de-673c-431b-8d95-0228e7c257a2","inr":35.0,"trace_id":"aec9bab1ab04aa0640f22d56b279fc39"}
+Trace bba4e2c5333e2324eb6252a882229e6d 3623 ms {'booking-service': {'errorCount': 2, 'spanCount': 10}, 'mock-gateway': {'spanCount': 1}, 'payment-service': {'spanCount': 6}, 'seat-service': {'errorCount': 1, 'spanCount': 4}}
+Trace ea35ce1214c840c9988e495518ec8b36 3644 ms {'booking-service': {'errorCount': 2, 'spanCount': 10}, 'mock-gateway': {'spanCount': 1}, 'payment-service': {'spanCount': 6}, 'seat-service': {'errorCount': 1, 'spanCount': 4}}
+Full waterfall retrieved aec9bab1ab04aa0640f22d56b279fc39 7331 characters
+Full waterfall retrieved bba4e2c5333e2324eb6252a882229e6d 7332 characters
+Full waterfall retrieved ea35ce1214c840c9988e495518ec8b36 7331 characters
