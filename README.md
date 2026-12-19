@@ -1,101 +1,246 @@
-# Mumbway • Track 3
+Mumbway
+Mumbai suburban journey planning, train tracking and simulated ticket booking
 
-This bundle combines the [Mumbai Local Ticketing starter](https://github.com/grafanamumbai/mumbai-local-ticketing) with the supplied Mumbway planner. Use synthetic data only. The services simulate payments and issue no valid railway tickets.
+Mumbway lets a commuter compare routes, speak a booking request, review a fare and follow a train on a map. The same project lets developers trace a booking across services and see how delays, retries and failed payments affect passengers.
+Demo only. Use synthetic booking data. Payments are simulated, wallet credits have no cash value and tickets are invalid for travel. Train coverage depends on external reports and voluntary location sharing.
 
-## Wallet, Smart Routes and revenue split
+Quick start · Architecture · Working flows · Configuration · Verification · Troubleshooting
+What makes Mumbway distinctive
+Feature	What a commuter or operator can do
+Voice booking with review	Say “Two first class return tickets from Andheri to Churchgate”, edit the transcript and check the fare before authorizing a demo payment.
+Last reported halt	See a train icon at the latest reported stop, with observed arrival and departure times in IST when available. Passing stations are excluded.
+Passenger GPS sharing	A rider can share a rounded phone location with other viewers of the same train. A green marker distinguishes that position from the reported halt.
+Explicit estimates	Switch on estimated movement when speed or arrival data supports it. The estimate stops at the next halt or when its report expires.
+Smart Routes	Compare up to three options, including a rail and Metro Line 1 connection, with instructions in English, Hindi or Marathi.
+Recovery after interrupted checkout	Recheck a pending order and retrieve ticket status before attempting another payment.
+Two booking models	Compare a distance-based unreserved journey with a timed seat reservation across separate services.
+Passenger impact dashboards	Separate user sales from simulator traffic, identify unresolved charges and connect failures to request traces.
+Quick start
+Windows
+1. Install Docker Desktop with Linux containers and a recent Docker Compose v2. Start Docker Desktop.
+2. Extract the project completely. Open the folder containing docker-compose.yml and Start-Track3.bat.
+3. Double-click Start-Track3.bat. On first run it creates .env from the example, builds the images and waits up to 240 seconds for readiness. Internet access is needed for the first build.
+4. Open Mumbway and select Continue in Demo Mode. The launcher also opens Grafana.
+5. On Home, choose Book by voice. Say or type “Virar to Dadar”, select Review journey and check the route, passenger count, class and fare.
+The prebuilt interface is included. Basic voice request parsing, manual booking and local timetable exploration work without paid API credentials. Browser speech recognition may require an internet connection.
+PowerShell alternative
+Run these commands from the project root. Adjust the example directory to match your installation.
+Set-Location "C:\MUMBWAY UP"
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose config --quiet
+docker compose up --build -d --wait --wait-timeout 240
+docker compose ps
+On macOS or Linux, use cp -n .env.example .env in the extracted project root, then run the same Docker commands.
+Upgrade or stop
+Keep the original project folder, Compose project name, browser profile and root .env. Run docker compose down before copying the new project contents into that folder. Run docker compose up -d --build --force-recreate and refresh with Ctrl + F5. Use docker compose down to stop. Avoid down -v because it removes named volumes, including booking data.
+System architecture
+The default Docker Compose deployment contains 16 services. Nginx provides a single browser origin. The planner serves the prebuilt React app and handles regular journeys. Paths under /track3/ reach the corridor services.
+```mermaid
+flowchart TD
+    UI["React PWA · Leaflet · IndexedDB"] --> G["Nginx · localhost:8080"]
+    G -->|Web app and /api/v1| P["FastAPI planner · 8081"]
+    G -->|WebSocket upgrade| P
+    G -->|/track3/api/v1/bookings| B["Booking service · 8001"]
+    G -->|Events and seats| S["Seat service · 8002"]
+    G -->|Notifications| N["Notification service · 8004"]
+    P --> DB["SQLite · planner_data"]
+    P --> R["Redis · latest passenger fix"]
+    P --> X["Optional RailRadar, Gemini and Google Routes"]
+    B --> S
+    B --> M["Payment service · 8003"]
+    B --> N
+    M --> K["Mock gateway · 8005"]
+    B --> SQL["MySQL · separate service databases"]
+    S --> SQL
+    M --> SQL
+    N --> SQL
+```
+The browser also contacts the configured map tile provider and may contact its speech recognition service. These requests occur outside the planner. When street tiles fail, the map can draw the local rail network from the station dataset.
+Data ownership
+Layer	Responsibility	Storage and lifetime
+Browser	Session, cached app assets, saved journey state and ticket access	IndexedDB and service worker caches, scoped to the browser origin
+Planner	Routes, fares, regular bookings, tickets, wallet and provider cache	SQLite in the default Compose profile, stored in planner_data
+Corridor services	Seat inventory, reservations, mock payments and notifications	MySQL databases seat_db, booking_db, payment_db and notification_db
+Onboard cache	Latest accepted passenger fix per train	Redis with a 30-second expiry and disk persistence disabled
+Reference data	Station codes, routes, tracks, timetables and fare rules	Bundled files under MUMBWAY/MUMBWAY_FINAL_DATASETS/, plus the local atlas
+Monitoring architecture
+```mermaid
+flowchart TD
+    A["Instrumented services"] --> O["OpenTelemetry Collector"]
+    O --> T["Tempo · traces"]
+    O --> L["Loki · logs"]
+    O --> P["Prometheus · metrics"]
+    W["Planner metrics and MySQL observer"] --> P
+    P --> G["Grafana dashboards and alerts"]
+    T --> G
+    L --> G
+    G --> H["Risk webhook receiver"]
+    C["Read-only MCP client"] --> D["Grafana MCP server"]
+    D --> G
+```
+Use the request inspector to follow an individual corridor booking. Use the sales dashboard to assess the overall impact. A captured charge awaiting confirmation is counted separately from issued-ticket revenue. Retained sales totals reflect current record state across users. The dashboard time selector changes the history displayed.
+Working flows
+1. Voice request to regular ticket
+```mermaid
+flowchart TD
+    A["Home · Book by voice"] --> B{"Speech available?"}
+    B -->|Yes| C["Speak and edit transcript"]
+    B -->|No| D["Type or use Windows dictation"]
+    C --> E{"Review method"}
+    D --> E
+    E -->|Standard| F["Parse locally"]
+    E -->|Optional AI| G["Gemini normalizes request text"]
+    G --> F
+    F --> H{"Connected stations and valid party?"}
+    H -->|No| I["Correct request"]
+    I --> E
+    H -->|Yes| J["Review journey and fare"]
+    J --> K["Confirm simulated payment separately"]
+    K --> L{"Ticket issued?"}
+    L -->|Yes| M["My tickets"]
+    L -->|Pending| N["Check payment and booking status"]
+```
+The local parser defaults to one adult, second class and a single journey. It supports first class, AC, return trips and up to six passengers including at least one adult. Use the manual planner for passes, platform tickets and via stations. Check ambiguous station names such as Dadar before paying.
 
-**Upgrading on Windows** — keep the existing folder, project name, .env, and data volumes. Stop the old stack with `docker compose down` in that folder. Copy the contents of Mumbway-Track3 over it. Run `docker compose up -d --build --force-recreate` there and hard-refresh the browser. Avoid `down -v`. The new frontend is prebuilt.
+Review journey uses the local parser. Review with Gemini sends the request text to the configured model, then passes its response through the same local validation. Speech recognition and Gemini interpretation are separate steps. Neither authorizes payment.
 
-### Spend demo credits
+For ordinary checkout the planner quotes the fare, creates a booking and payment order, then verifies the result. UPI has a separate approval screen. The demo wallet supports top-ups from ₹1 to ₹5,000. Wallet changes use integer paise and retry keys. A guest wallet belongs to its browser identity.
+2. Train status, last halt and passenger GPS
+Open Trains → Train Status, enter a five-digit local train number such as 95401, and choose Check train status. Alternatively, select Live Tracking on a service card.
+```mermaid
+flowchart TD
+    A["Select train"] --> B{"Report cached under 120 seconds?"}
+    B -->|Yes| C["Use cached report"]
+    B -->|No| D{"Provider available within quota?"}
+    D -->|Yes| E["Fetch and cache RailRadar report"]
+    D -->|No| F["Label stale, sample or unavailable"]
+    C --> G["Inspect halt flags, statuses and actual times"]
+    E --> G
+    G --> H{"Reported halt identified?"}
+    H -->|Yes| I["Pin train to halt and display observed times"]
+    H -->|No| J["Show route and position availability"]
+    I --> K["Refresh eligible reports while visible"]
+    K --> B
+```
+Map signal	Meaning
+Red train at a reported halt	The most recent qualifying stop in the report. Missing observed times display Halt time unavailable.
+Green train	A recent, rounded passenger phone position. Proximity checks cannot prove the sender boarded the selected service.
+Estimated movement	Optional interpolation based on speed or arrival timing. It ends at the next halt or 150 seconds after the report anchor.
+Blue arrival marker	The report indicates a completed journey.
+Sample or stale label	Archived schedules cannot establish a live position. A stale report describes an earlier observation.
+Automatic checks respect the two-minute provider cache. Pause, offline mode and a hidden tab suspend checks. Completed, cancelled, sample and stale reports require no further automatic polling. Use Refresh to retry. A manual refresh may still return a cached report.
+How passenger GPS reaches another viewer
+```mermaid
+sequenceDiagram
+    participant Rider as Rider phone
+    participant API as Planner WebSocket
+    participant Cache as Redis
+    participant Viewer as Train viewer
+    Viewer->>API: Connect for train number and authenticate
+    Rider->>API: Connect and authenticate
+    Rider->>Rider: Choose Share GPS and grant permission
+    Rider->>API: Send rounded fix, accuracy and time
+    API->>API: Validate freshness and route proximity
+    API->>Cache: Store latest accepted fix for 30 seconds
+    API->>Cache: Read latest fix
+    API->>Viewer: Show green marker
+    Rider->>API: Stop sharing
+    API->>Cache: Remove fix if still owned by this sender
+    API->>Viewer: Clear expired or withdrawn marker
+```
+The phone sends updates at most once every four seconds as fixes arrive. Coordinates are rounded to three decimal places. The server rejects fixes older than 15 seconds, accuracy worse than 150 metres and points farther than 750 metres from the mapped corridor. The newest accepted point wins. Sharing ends when the map closes, the page is hidden, the user stops or the session expires after 30 minutes.
 
-Use My tickets → Mumbway wallet, or select Wallet at regular checkout. Add ₹1–₹5,000 per top-up. Credits are scoped to the current passenger. Switching guest identities changes wallets. A server connection is required. The wallet uses integer paise, a serialized write transaction and a retry key for every credit, payment and refund. Activity shows the 30 most recent entries. Demo credits have no cash value. The separate ₹35 corridor service retains its own anonymous mock gateway.
-
-For a quick check, add ₹100 and complete one ₹10 journey. Expect a balance of ₹90, user revenue up ₹10, simulator revenue unchanged and combined revenue up ₹10 after issuance and the next scrapes. A completed wallet refund returns ₹10 and reverses the revenue. An unresolved payment is tracked separately. Run `python scripts/check_sales.py` for live totals.
-
-### Read the dashboard
-
-Both Ticket sales and Passenger impact show exact INR across retained sales. Combined revenue equals user plus simulator revenue. User includes all regular Mumbway checkouts and unmarked corridor purchases across all users. Simulator includes successful corridor payments marked with the reserved sim- key prefix by the supplied rush, verification and demo scripts. The observer recognizes older script key patterns where possible. Historical and custom API attribution is approximate. The marker is a demo convention and can be supplied by API clients. There is no change to historical booking records. A red risk panel shows unresolved exposure. The totals stay blank if the expected source feeds are missing.
-
-### Compare connections
-
-Open Trains → Smart Routes. Try Virar to Thane at 08:00 IST tomorrow. Compare the Dadar option with the Andheri–Ghatkopar Line 1 connection and try the reverse. Expand the schematic, review halts, select a departure for Train Status or use Recheck. The English, Hindi and Marathi steps are generated locally. No ticket can be purchased from this screen.
-
-The local Compose profile enables SMART_ROUTES_ENABLED. Set it to false to disable the API. Rail times project sample and archived stop records onto the chosen date. This bounded search compares up to three candidates and does not prove a globally fastest journey or current train operation. The Metro reference is from the supplied handoff. Transfer walks assume 10 minutes each. Verified coordinates, accessible transfer paths, open hours, licensed Metro schedules and fares are missing. No Metro arrival, operating status, map position or through fare is inferred. The schematic is not a geographic map. The booking fare engine is unchanged.
-
-The optional RailRadar check uses RAILRADAR_API_KEY and accepts dated delay or cancellation reports fetched within two minutes for near-now trips. A manual recheck can inspect up to two rail legs. Unusable reports leave reference options available. The default local request ceilings are 30 per minute and 400 per month. Google suggestions are disabled by default. Leave SMART_ROUTES_GOOGLE_ENABLED=false unless a permitted demo key, provider terms and coverage are verified. Google requires server-side GOOGLE_MAPS_API_KEY and separate consent each time. The cap is three attempts per passenger per minute and up to 80 globally per UTC day, configurable downward via GOOGLE_ROUTES_DAILY_LIMIT. No Google results are stored or merged into the independent planner. No credentials are included.
-
-Grafana at http://localhost:3000/d/mw-routes shows searches, latency, confidence, rechecks, provider outcomes, the local Google budget and wallet payments. Provider series require activity. Open evidence/upgrade.txt for test coverage and limitations.
-
-## Monitor regular fares and corridor sales
-
-Open http://localhost:3000/d/mumbway-sales for ticket sales or http://localhost:3000/d/mumbai-sre for combined passenger impact. Both read the existing planner and corridor databases. The top totals show the current state of all retained records across users. The time selector controls the visible history of samples and logs. Changing it does not turn these totals into period sales.
-
-- Two issued ₹10 tickets contribute ₹20 net and zero exposure. A separate unconfirmed ₹35 payment contributes ₹35 at risk and zero revenue. Expiry of ticket validity does not reverse a sale. Refunds remove the fare from current revenue.
-- Journey, platform, monthly and quarterly sales are grouped by product. The Mumbway fare chart recognizes ₹5, ₹10, ₹35 and ₹500 and groups remaining amounts under Other. Each booking counts once at its full checkout amount. Each new state change records the exact amount in Loki. No booking ID, email or unbounded fare becomes a Prometheus label.
-- The original planner exposes a read-only OpenMetrics snapshot on its internal port 8081. Prometheus scrapes it every three seconds. The separate MySQL observer tracks corridor payments. OTLP traces, logs and app metrics go to the Collector. Only new requests generate traces and log events. Stored bookings appear after the first scrape, without reconstructing old trace history.
-- In Grafana Explore use Loki with `{service_name="mumbway-backend"} |= "booking_state" | json | state="COMPLETED"`. Expand a row to follow the trace. Issuance jobs link to the scheduling trace. Check the planner and risk targets on http://localhost:9090/targets if totals are missing.
-- From the project root run `python scripts/check_sales.py` to print live amounts without creating bookings. The existing chaos drill deliberately creates outstanding payments and is unnecessary for checking regular fares.
-
-### Update an existing installation
-
-From your current project root run `docker compose down` without -v. Copy the contents of the extracted Mumbway-Track3 folder over that same project root, keeping your .env. Rebuild with `docker compose up -d --build --force-recreate`. Keep the same directory and Compose project name to reuse the existing planner_data and mysql_data volumes. Do not delete volumes. The full booking history remains in those volumes, independent of the Grafana history. This update retains the image-based config fix for Windows.
-
-## Start on Windows
-
-Extract the ZIP completely. Start Docker Desktop with Linux containers. Double-click **Start-Track3.bat** at the top level. Use a recent Compose v2 with BuildKit and additional build contexts. The first build needs internet access to download images and dependencies. Close any earlier app using 8080 first.
-
-Or open PowerShell in the extracted folder and run
-
-    if (!(Test-Path .env)) { Copy-Item .env.example .env }
-    docker compose up --build -d --wait --wait-timeout 240
-    docker compose ps
-
-On macOS or Linux use `cp -n .env.example .env` followed by the same Compose commands. Run `docker compose down` to stop. Named volumes retain MySQL and planner data. Avoid deleting volumes to fix a startup error.
-
-| URL | What to do |
-| --- | --- |
-| http://localhost:8080 | In Mumbway Home choose Book corridor seats. Pick Western, Central or Harbour. Hold a seat at ₹35 and pay. Open Request inspector and follow Tempo. |
-| http://localhost:3000/d/mumbai-sre | Review passenger impact and the booking funnel. |
-| http://localhost:3000/d/rail-red | Review latency exemplars, error rates, retries and filtering. |
-| http://localhost:3000/alerting/list | Inspect alert evaluations and follow log and trace annotations. |
-| http://localhost:8010/alerts | View the last 50 local webhook notifications since risk service startup. |
-| http://127.0.0.1:8000/mcp | Read-only Grafana MCP endpoint for a Streamable HTTP client. |
-
-The route planner suggests a line. Confirm it before booking. Corridor checkout runs inside Mumbway on port 8080. My tickets lists up to 100 corridor bookings saved for this browser profile. Open a record to refresh from the service. The existing distance-based checkout still creates signed offline tickets. Track 3 covers the ₹35 corridor flow. Its records are online demo bookings and cannot be used for travel. Grafana opens in its own tab.
-
-## Upgrade from the two-port build
-
-In the old project folder run docker compose down without -v. Copy the contents of this archive's Mumbway-Track3 folder into the existing project folder, overwriting source files and keeping .env. Run docker compose up --build -d --force-recreate. Use http://localhost:8080 and refresh with Ctrl+F5. A guest wallet saved under port 8081 uses a different browser origin and will not automatically appear on 8080. The server volumes remain intact. Keep the same folder and project name to reuse them. Rebuild after editing any configuration because files are copied into images.
-
-The APIs expose /docs on 8001 through 8005 in booking, seat, payment, notification and mock-gateway order. Prometheus runs on 9090, Loki on 3100, Tempo on 3200 and OTLP on 4317/4318. Host ports bind to loopback. Grafana grants anonymous admin, some demo routes change service behaviour and the local passwords are public. Keep this stack on a private demo machine.
-
-## Prove it before judging
-
-Python 3.11+ and HTTPX are needed for the host scripts. Run these commands in the project root. On Windows replace python with py if needed.
-
-    python -m pip install "httpx>=0.27,<1"
-    python scripts/verify.py --chaos
-    python scripts/mcp_check.py
-    python scripts/rush_hour_sim.py --mode rush --rps 3 --duration 20
-
-Run verification alone with the gateway initially in ok mode. Allow about two minutes after startup for all targets and alert evaluations. Without --chaos verification still creates one real simulated booking, confirms it and checks idempotency. The full drill also sends 12 synthetic 503 charges, abandons nine seats and starts a payment just before expiry. It restores the gateway in a finally block. The resulting unresolved charge remains in the database by design. Each successful drill adds ₹35 at default fare. Wait for the drill to finish before generating concurrent traffic. A busy route can replace an exemplar before a scrape. The rush simulator waits for outstanding bookings after the traffic interval. Pass --hold-seconds if HOLD_SECONDS differs from 30.
-
-See [the judging guide](docs/JUDGING.md) for queries and evidence. The source repo's original instructions are preserved in STARTER-README.md for reference.
-
-## Troubleshooting
-
-- For a failed startup run `docker compose logs --tail 80` and `docker compose ps`. An error pulling an image needs working DNS and registry access in Docker Desktop. A bind error means another process has that port.
-- Build from this root with Compose. Each service Dockerfile copies railobs.py from the named telemetry build context. For direct Python development, install that service's requirements and add the absolute telemetry directory to PYTHONPATH. Each service has its own app package. Run tests in each service directory separately.
-- If reusing the upstream MySQL volume, initialization scripts only run on first creation. Add the observer grants safely in PowerShell with the following command after MySQL starts. The SQL creates missing users and grants without dropping data.
-
-      Get-Content -Raw scripts/db/init.sql | docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
-
-- Check `up{job="risk"}` before treating an empty panel as zero exposure. If notification delivery fails, check the local receiver with `docker compose logs risk grafana`. The in-memory history resets when risk restarts.
-- A real incident at the judging table must be diagnosed on the running machine. The example trace IDs in evidence belong to earlier isolated tests.
-## Live map update
-
-The live report and Map & GPS now share a street layer. The browser requests visible tiles from CARTO when configured, otherwise from OpenStreetMap for local interactive demo use. Check https://operations.osmfoundation.org/policies/tiles/ before deployment. The browser shares the visible map area with the tile provider. No bulk download or offline tile pack is included. If the connection fails, the Rail network only view uses station coordinates already loaded by the planner. Zoom for more stops. An archived train has no current position.
-
-For an existing Smart Routes Wallet installation, copy the MUMBWAY folder contents over the existing MUMBWAY folder. From the Compose root run `docker compose up -d --build --force-recreate`. Reload localhost:8080 with Ctrl+F5.
-
-Chromium component checks on the Central_Kasara dataset at 320, 390 and 550 px covered blocked tiles, simulated recovery, zoom, route fit, labels and a fixture train marker. Live provider connectivity and Docker deployment remain unverified.
+Privacy and deployment: Use trusted participants. Any authenticated viewer of the train, including a demo guest, can see the shared location. The default frontend binds to the host loopback address. A separate phone needs a secure deployment reachable from that phone, with HTTPS, WebSocket upgrades and the original Host header preserved. Keep the demo private. The separate Onboard GPS panel measures the user's device locally. Publishing requires the explicit I’m onboard · Share GPS action.
+3. Corridor seat reservation
+1. Select Book corridor seats and choose a Western, Central or Harbour service.
+2. Select an available seat. The booking service coordinates a temporary hold with the seat service. The default hold is 30 seconds.
+3. Confirm the simulated ₹35 payment before expiry. The payment service contacts the mock gateway.
+4. The booking service coordinates confirmation and notification. Cancellation or expiry releases the hold. Check the booking status after an interrupted request.
+5. Open the request inspector and follow the trace into Grafana.
+This flow uses separate service databases and a mock gateway. The planner wallet and distance-based ticket fares belong to regular checkout.
+4. Smart Routes
+Try Virar → Thane at 08:00 IST tomorrow. Compare the Dadar transfer with the Andheri–Ghatkopar Metro Line 1 option. Expand the stops and select a rail departure for a status check. The search projects archived or sample rail schedules onto the selected date and assumes ten-minute transfer walks. Metro timings, operating status and through fares are unverified. Book separately from the route comparison screen.
+Configuration
+Edit the root .env created from .env.example. Keep credentials out of commits and screenshots. Recreate affected containers after changes.
+Setting	Purpose
+RAILRADAR_API_KEY	Enables external train and station reports when coverage is available.
+RAILRADAR_MONTHLY_LIMIT	Local monthly request ceiling, default 400. The provider integration also limits requests to 30 per minute.
+GEMINI_API_KEY, GEMINI_MODEL	Enable optional AI interpretation and assistant responses. Set both to values available to your account.
+CARTO_API_KEY	Enables the optional CARTO street layer. Browser tile requests expose the requested map area and client key.
+SMART_ROUTES_ENABLED	Enables the route comparison API by default.
+SMART_ROUTES_GOOGLE_ENABLED, GOOGLE_MAPS_API_KEY, GOOGLE_ROUTES_DAILY_LIMIT	Optional external route suggestions. Disabled by default and subject to consent and quotas.
+HOLD_SECONDS, SEAT_PRICE	Corridor hold duration and simulated seat price.
+ONBOARD_REDIS_URL	Compose supplies redis://onboard-cache:6379/0 to the planner. Standalone development defaults to local Redis.
+API reference
+Open FastAPI interactive documentation after startup. Protected planner endpoints use the passenger session. Paths below are relative to the frontend origin.
+Method	Path	Responsibility
+POST	/api/v1/auth/guest	Create a local demo session when enabled
+GET	/api/v1/routes/plan	Plan a route from station codes
+GET	/api/v1/trains/{number}/live	Return train status and freshness
+GET	/api/v1/stations/{code}/live	Return station departures
+WebSocket	/api/v1/onboard/{number}	Authenticate in the first message and exchange passenger fixes
+POST	/api/v1/assistant/voice	Normalize booking text with Gemini
+POST	/api/v1/fares/quote	Calculate a regular journey fare
+POST	/api/v1/bookings	Create a regular booking from a quote
+POST	/api/v1/payments/orders	Create a simulated payment order
+POST	/api/v1/payments/verify	Reconcile a payment
+GET	/api/v1/tickets	Retrieve issued tickets
+GET	/api/v1/wallet	Read the current passenger's wallet
+GET / POST	/track3/api/v1/bookings	Corridor booking service namespace
+Repository guide
+Path	Start here for
+MUMBWAY/app.jsx, VoiceBooking.jsx, Checkout.jsx	Home, voice recognition, request parsing and payment review
+MUMBWAY/LiveReport.jsx, Onboard.jsx, Tracker.jsx	Halt selection, map markers, shared GPS and local GPS
+MUMBWAY/backend/	FastAPI routes, provider clients, Redis connections, fare logic and wallet operations
+MUMBWAY/web/	Prebuilt app, styles and service worker
+services/frontend/	Nginx routing and WebSocket proxy
+services/	Booking, seat, payment, notification and mock gateway implementations
+observability/, telemetry/	Dashboard provisioning, collection and risk monitoring
+scripts/, evidence/	Verification, synthetic load tools and prior test evidence
+Rebuild after editing React
+Run from the project root with Node.js and npm installed. The planner image copies the prebuilt web directory, so rebuild the JavaScript first.
+Set-Location MUMBWAY
+npm ci
+npm run build
+Set-Location ..
+docker compose up -d --build planner frontend
+Review the asset version in MUMBWAY/web/index.html and the cache key and asset URLs in MUMBWAY/web/sw.js when releasing a new bundle.
+Verification
+Test	Expected outcome
+Type “Two first class return tickets from Andheri to Churchgate”	Payment review shows two adults, first class and return. Close without paying to cancel.
+Deny microphone permission	The voice sheet shows recovery guidance and accepts typed input.
+Open a sample timetable without live credentials	Sample status is visible and the timetable does not create a confirmed live halt.
+Open a running train with observed halt times	The card and red marker identify the same halt. A later qualifying report moves the marker.
+Share from a consenting phone and view the same train in another session	A green marker appears after a valid fix and disappears on withdrawal or expiry.
+Complete a corridor booking	The confirmed booking and related service trace can be inspected.
+For automated checks, wait about two minutes after startup and run from the project root with Python installed.
+py -m pip install "httpx>=0.27,<1"
+py scripts/verify.py
+py scripts/mcp_check.py
+py scripts/check_sales.py
+Verification changes demo data. The standard verification creates a simulated booking. The optional py scripts/verify.py --chaos drill deliberately creates failures, expired holds and an unresolved charge. Run it only in an isolated demo stack. See [operations notes](OPERATIONS.md) for prerequisites and recovery.
+Dashboards
+Local link	What to inspect
+Passenger impact	Booking funnel and passenger impact
+Ticket sales	User revenue, simulated traffic and unresolved exposure
+Smart Routes	Route searches, provider outcomes and latency
+Service performance	Request rates, errors, retries and trace exemplars
+Grafana alerts	Alert evaluations
+Risk notifications	Recent local webhook deliveries
+Troubleshooting
+Symptom	What to check
+Connection refused	Run docker compose ps and docker compose logs --tail 80 planner frontend. Check port 8080 and container health.
+Old interface after upgrading	Confirm the files are in the original project root, rebuild images and press Ctrl + F5.
+Microphone unavailable	Allow the microphone in site settings and Windows privacy settings. Use Test microphone locally after an error. The three-second test checks audio input on the device.
+Speech service fails despite audio input	Click Your request, press Windows + H and dictate, or type directly. Gemini receives text only when explicitly selected for AI review.
+No reported halt	Check the report source, freshness, key and quota. A missing actual time stays unavailable.
+No green marker	Check consent, HTTPS, train number, foreground tab, device time and route proximity. Inspect docker compose logs --tail 80 onboard-cache planner frontend.
+Payment pending	Recheck the existing booking from History before retrying.
+Missing wallet or history	Confirm the same browser profile, origin, guest identity, Compose project and volumes are in use.
+Further reading and credits
+- [Tracking and voice setup](LIVE-TRACKING.md)
+- [Operations and upgrade notes](OPERATIONS.md)
+- [Judging guide](docs/JUDGING.md)
+- [Business rules](docs/business-rules.md) and [service contracts](docs/shared-contracts.md)
+- [Starter documentation](STARTER-README.md), [acknowledgments](ACKNOWLEDGMENTS.md) and [data notices](MUMBWAY/NOTICE.md)
+Mumbway combines the Mumbai Local Ticketing starter with the Mumbway planner. Review the included attribution and data terms before redistribution. Use only authorized provider credentials and synthetic passenger records.
